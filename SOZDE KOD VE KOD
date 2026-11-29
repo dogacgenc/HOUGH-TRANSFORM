@@ -1,0 +1,258 @@
+
+1. Görüntüyü oku.
+2. Görüntüyü gri seviyeye dönüştür.
+3. Canny algoritması ile kenarları bul.
+4. Median filtre uygula.
+5. Elde edilen kenar görüntüsünü kullanarak Hough dönüşümünü gerçekleştir.
+
+
+SORU 1 – OPENCV HOUGH LINE
+
+1. Görüntüyü oku.
+2. Gri seviyeye dönüştür.
+3. Canny ile kenarları bul.
+4. Median Blur uygula.
+5. HoughLines fonksiyonunu çağır.
+6. Bulunan doğruların rho ve theta değerlerini al.
+7. Doğruları orijinal görüntü üzerine kırmızı çiz.
+8. HoughLinesP fonksiyonunu çağır.
+9. Bulunan doğru parçalarının başlangıç ve bitiş noktalarını al.
+10. Doğruları orijinal görüntü üzerine yeşil çiz.
+11. Sonuç görüntüsünü göster.
+
+
+SORU 2 – MANUEL HOUGH LINE
+
+1. Görüntüyü oku ve gri seviyeye dönüştür.
+2. Canny ile kenarları bul.
+3. Görüntü boyutlarına göre rho ve theta aralıklarını belirle.
+4. Sin ve cos değerlerini önceden hesapla ve bellekte sakla.
+5. İki boyutlu oylama matrisi oluştur.
+6. Her kenar pikseli için:
+   a. Bütün theta açılarını dolaş.
+   b. rho = x*cos(theta) + y*sin(theta) hesapla.
+   c. Hesaplanan rho ve theta hücresinin oyunu bir artır.
+7. Oylama matrisini görüntü olarak kaydet.
+8. Eşik değerinden büyük oy alan hücreleri bul.
+9. Bu hücrelerin rho ve theta değerlerini kullanarak doğruları hesapla.
+10. Doğruları orijinal görüntü üzerine çiz.
+11. Sonucu göster.
+
+
+SORU 3 – OPENCV HOUGH CIRCLES
+
+1. Görüntüyü oku.
+2. Gri seviyeye dönüştür.
+3. Canny ile kenarları bul.
+4. Median Blur uygula.
+5. HoughCircles fonksiyonunu çağır.
+6. Bulunan çemberlerin merkez koordinatlarını al.
+7. Çemberlerin yarıçaplarını al.
+8. Çemberleri orijinal görüntü üzerine farklı renkle çiz.
+9. Sonucu göster.
+
+
+SORU 4 – MANUEL HOUGH CIRCLES
+
+1. Görüntüyü oku ve gri seviyeye dönüştür.
+2. Canny ile kenarları bul.
+3. Sin ve cos değerlerini önceden hesapla.
+4. Üç boyutlu oylama matrisi oluştur:
+   A[x][y][r]
+5. Her kenar pikseli için:
+   a. Bütün yarıçapları dolaş.
+   b. Bütün açıları dolaş.
+   c. a = x - r*cos(theta) hesapla.
+   d. b = y - r*sin(theta) hesapla.
+   e. Geçerli merkez hücresinin oyunu artır.
+6. Oylama matrisini eşik değeriyle kontrol et.
+7. Eşik değerini geçen merkez ve yarıçapları bul.
+8. Bulunan çemberleri orijinal görüntü üzerine çiz.
+9. Sonucu göster.
+
+
+SORU 5 – EŞ MERKEZLİ ÇEMBERLER
+
+1. Görüntüyü oku ve gri seviyeye dönüştür.
+2. Canny ile kenarları bul.
+3. Sin ve cos değerlerini önceden hesapla.
+4. Üç boyutlu oylama matrisi oluştur:
+   A[x][y][r]
+5. Her kenar pikseli için:
+   a. Bütün yarıçapları dolaş.
+   b. Bütün açıları dolaş.
+   c. Olası merkez koordinatlarını hesapla.
+   d. Aynı merkez ve farklı yarıçaplar için
+      oylama işlemini ayrı ayrı gerçekleştir.
+   e. Her merkez-yarıçap hücresinin oyunu artır.
+6. Üç boyutlu matriste eşik değerini geçen
+   merkez ve yarıçap kombinasyonlarını bul.
+7. Aynı merkez koordinatına sahip farklı yarıçaplı
+   çemberleri doğrudan oylama sonuçlarından belirle.
+8. Bulunan eş merkezli çemberleri orijinal görüntüye çiz.
+9. Sonucu göster.
+
+
+
+SORU 6 – CUDA İLE PARALEL HOUGH LINE
+
+1. Görüntüyü oku.
+2. Gri seviyeye dönüştür.
+3. Canny ile kenarları bul.
+4. Sin ve cos değerlerini önceden hesapla.
+5. Oylama matrisini oluştur.
+6. CUDA kernel oluştur.
+7. Her CUDA thread'ine bir kenar pikseli ata.
+8. Her thread bütün theta açıları için rho hesaplasın.
+9. AtomicAdd kullanarak oylama matrisini güncelle.
+10. CUDA işlemini tamamla.
+11. Oylama matrisindeki yüksek oyları bul.
+12. Bulunan doğruları görüntü üzerine çiz.
+13. CPU ve CUDA çalışma sürelerini ölç.
+14. Sonuçları karşılaştır.
+
+
+
+
+KOD:
+
+
+
+#include <opencv2/opencv.hpp>
+#include <iostream>
+#include <vector>
+#include <cmath>
+using namespace cv;
+using namespace std;
+
+int main()
+{
+    Mat img = imread("resim.jpg");
+    if (img.empty()) return -1;
+
+   Mat gray, edges, result;
+    cvtColor(img, gray, COLOR_BGR2GRAY);
+    Canny(gray, edges, 50, 150);
+    medianBlur(edges, edges, 3);
+
+  result = img.clone();
+    // 1. OPENCV HOUGH LINE
+    vector<Vec2f> lines;
+    HoughLines(edges, lines, 1, CV_PI/180, 100);
+
+  for (auto l : lines) {
+        double a = cos(l[1]), b = sin(l[1]);
+        Point p(cvRound(a*l[0]), cvRound(b*l[0]));
+        line(result, p + Point(-1000*b,1000*a),
+             p - Point(-1000*b,1000*a), Scalar(0,0,255), 2);
+    }
+    vector<Vec4i> linesP;
+    HoughLinesP(edges, linesP, 1, CV_PI/180, 50, 30, 10);
+    for (auto l : linesP)
+        line(result, Point(l[0],l[1]), Point(l[2],l[3]),
+             Scalar(0,255,0), 2);
+    imwrite("soru1.jpg", result);
+
+  // 2. MANUEL HOUGH LINE
+    int w = edges.cols, h = edges.rows;
+    int maxR = sqrt(w*w+h*h), T = 180;
+
+  vector<int> acc((2*maxR+1)*T, 0);
+  vector<double> sn(T), cs(T);
+
+  for(int t=0;t<T;t++){
+        sn[t]=sin(t*CV_PI/180);
+        cs[t]=cos(t*CV_PI/180);
+    }
+    for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+            if(edges.at<uchar>(y,x))
+                for(int t=0;t<T;t++){
+                    int r=cvRound(x*cs[t]+y*sn[t])+maxR;
+                    acc[r*T+t]++;
+                }
+    Mat vote(2*maxR+1,T,CV_8U);
+    int mx=*max_element(acc.begin(),acc.end());
+    for(int r=0;r<=2*maxR;r++)
+        for(int t=0;t<T;t++)
+            vote.at<uchar>(r,t)=255.0*acc[r*T+t]/max(1,mx);
+    imwrite("oylama.jpg",vote);
+    result=img.clone();
+    for(int r=0;r<=2*maxR;r++)
+        for(int t=0;t<T;t++)
+            if(acc[r*T+t]>100){
+                double rho=r-maxR, a=cs[t], b=sn[t];
+                Point p(a*rho,b*rho);
+                line(result,p+Point(-1000*b,1000*a),
+                     p-Point(-1000*b,1000*a),Scalar(255,0,0),2);
+            }
+
+imwrite("soru2.jpg",result);
+  
+  // 3. OPENCV HOUGH CIRCLES
+    vector<Vec3f> circles;
+    HoughCircles(gray,circles,HOUGH_GRADIENT,1,20,100,30,10,150);
+    result=img.clone();
+    for(auto c:circles)
+        circle(result,Point(c[0],c[1]),c[2],Scalar(0,255,0),2);
+    imwrite("soru3.jpg",result);
+
+  // 4 VE 5. MANUEL HOUGH CIRCLES
+    int minR=10,maxRadius=100,A=360;
+
+   vector<double> sinA(A),cosA(A);
+
+   for(int t=0;t<A;t++){
+        sinA[t]=sin(t*CV_PI/180);
+        cosA[t]=cos(t*CV_PI/180);
+    }
+
+   vector<int> acc3(w*h*(maxRadius-minR+1),0);
+
+   auto index=[&](int x,int y,int r){
+        return ((r-minR)*h+y)*w+x;
+    };
+
+   for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++)
+            if(edges.at<uchar>(y,x))
+                for(int r=minR;r<=maxRadius;r++)
+                    for(int t=0;t<A;t++){
+                        int a=cvRound(x-r*cosA[t]);
+                        int b=cvRound(y-r*sinA[t]);
+           if(a>=0&&a<w&&b>=0&&b<h)
+                            acc3[index(a,b,r)]++;
+                    }
+
+   // 4. NORMAL CIRCLE
+    result=img.clone();
+
+   for(int r=minR;r<=maxRadius;r++)
+        for(int y=0;y<h;y++)
+            for(int x=0;x<w;x++)
+                if(acc3[index(x,y,r)]>100)
+                    circle(result,Point(x,y),r,Scalar(0,255,0),2);
+
+   imwrite("soru4.jpg",result);
+
+  // 5. ES MERKEZLI CIRCLES
+    // Ayni merkezde farkli yaricaplar oylanir.
+    result=img.clone();
+
+   for(int y=0;y<h;y++)
+        for(int x=0;x<w;x++){
+            for(int r=minR;r<=maxRadius;r++)
+                if(acc3[index(x,y,r)]>100)
+                    circle(result,Point(x,y),r,Scalar(0,255,255),2);
+        }
+
+  imwrite("soru5.jpg",result);
+    // 6. CUDA HOUGH LINE
+    // CUDA kernelinde her thread bir kenar pikselini işler.
+    // Her aci icin rho hesaplanir ve atomicAdd ile oy verilir.
+    // CUDA kernel kodu .cu dosyasinda calistirilir.
+    imshow("Sonuc",result);
+    waitKey(0);
+    return 0;
+}
+
